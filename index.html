@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hand Tracking AR</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+    font-family: 'Courier New', monospace;
+    color: #fff;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+    background: #000;
+  }
+  video, canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  video {
+    transform: scaleX(-1);
+    z-index: 1;
+  }
+  canvas {
+    z-index: 2;
+    pointer-events: none;
+  }
+  #hud {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    z-index: 3;
+    background: rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(0, 255, 200, 0.35);
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-family: 'Courier New', 'Consolas', monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    color: #00ffc8;
+    text-shadow: 0 0 6px rgba(0, 255, 200, 0.6);
+    user-select: none;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  #hud .row span.val { color: #b6fffa; }
+  #start {
+    position: absolute;
+    z-index: 4;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    padding: 14px 28px;
+    background: rgba(0, 0, 0, 0.7);
+    color: #00ffc8;
+    border: 1px solid #00ffc8;
+    border-radius: 6px;
+    font-family: 'Courier New', monospace;
+    font-size: 16px;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    text-transform: uppercase;
+    text-shadow: 0 0 6px rgba(0, 255, 200, 0.7);
+    box-shadow: 0 0 24px rgba(0, 255, 200, 0.25);
+  }
+  #start:hover { background: rgba(0, 255, 200, 0.1); }
+  #start.hidden { display: none; }
+  #err {
+    position: absolute;
+    z-index: 5;
+    bottom: 16px;
+    left: 16px;
+    right: 16px;
+    color: #ff5577;
+    font-size: 12px;
+    text-align: center;
+    text-shadow: 0 0 4px rgba(255, 60, 90, 0.5);
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="video" playsinline muted autoplay></video>
+  <canvas id="canvas"></canvas>
+  <div id="hud">
+    <div class="row">Hands Detected: <span class="val" id="h-count">0</span></div>
+    <div class="row">FPS: <span class="val" id="h-fps">0</span></div>
+    <div class="row">Gesture: <span class="val" id="h-gesture">—</span></div>
+    <div class="row">Spread: <span class="val" id="h-spread">0%</span></div>
+  </div>
+  <button id="start">Start Camera</button>
+  <div id="err"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+
+<script>
+(() => {
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const startBtn = document.getElementById('start');
+  const errEl = document.getElementById('err');
+  const hCount = document.getElementById('h-count');
+  const hFps = document.getElementById('h-fps');
+  const hGesture = document.getElementById('h-gesture');
+  const hSpread = document.getElementById('h-spread');
+
+  const HAND_CONNECTIONS = [
+    [0,1],[1,2],[2,3],[3,4],
+    [0,5],[5,6],[6,7],[7,8],
+    [5,9],[9,10],[10,11],[11,12],
+    [9,13],[13,14],[14,15],[15,16],
+    [13,17],[17,18],[18,19],[19,20],
+    [0,17]
+  ];
+  const FINGERTIPS = [4, 8, 12, 16, 20];
+  const RAINBOW = ['#00ffff', '#00ff66', '#fff200', '#ff9000', '#ff3ea5', '#9b30ff'];
+
+  let latestResults = null;
+  let particles = [];
+  let lastFrameTime = performance.now();
+  let fpsSmoothed = 0;
+  let cameraStarted = false;
+
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // Mirror landmarks to match the mirrored video.
+  function toScreen(lm) {
+    return {
+      x: (1 - lm.x) * canvas.width,
+      y: lm.y * canvas.height,
+      z: lm.z
+    };
+  }
+
+  function landmarksToScreen(landmarks) {
+    return landmarks.map(toScreen);
+  }
+
+  function centroid(pts) {
+    let sx = 0, sy = 0;
+    for (const p of pts) { sx += p.x; sy += p.y; }
+    return { x: sx / pts.length, y: sy / pts.length };
+  }
+
+  function maxRadius(pts, c) {
+    let r = 0;
+    for (const p of pts) {
+      const d = Math.hypot(p.x - c.x, p.y - c.y);
+      if (d > r) r = d;
+    }
+    return r;
+  }
+
+  function drawDiamond(c, r, hue, t) {
+    const rot = t * 0.0008;
+    const size = r * 1.25;
+    const pts = [];
+    for (let i = 0; i < 4; i++) {
+      const a = rot + (i * Math.PI) / 2;
+      pts.push({ x: c.x + Math.cos(a) * size, y: c.y + Math.sin(a) * size });
+    }
+    const top = { x: c.x, y: c.y - size * 1.15 };
+    const bot = { x: c.x, y: c.y + size * 1.15 };
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Glow pass.
+    ctx.strokeStyle = hue;
+    ctx.shadowColor = hue;
+    ctx.shadowBlur = 22;
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const a = pts[i], b = pts[(i + 1) % 4];
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+    }
+    for (let i = 0; i < 4; i++) {
+      ctx.moveTo(top.x, top.y); ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.moveTo(bot.x, bot.y); ctx.lineTo(pts[i].x, pts[i].y);
+    }
+    ctx.stroke();
+
+    // Crisp inner stroke.
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = '#ffffff';
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const a = pts[i], b = pts[(i + 1) % 4];
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+    }
+    for (let i = 0; i < 4; i++) {
+      ctx.moveTo(top.x, top.y); ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.moveTo(bot.x, bot.y); ctx.lineTo(pts[i].x, pts[i].y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawHandThreads(pts) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.shadowColor = 'rgba(255,255,255,0.6)';
+    ctx.shadowBlur = 4;
+    ctx.beginPath();
+    for (const [a, b] of HAND_CONNECTIONS) {
+      ctx.moveTo(pts[a].x, pts[a].y);
+      ctx.lineTo(pts[b].x, pts[b].y);
+    }
+    // Ring around fingertips.
+    for (let i = 0; i < FINGERTIPS.length; i++) {
+      for (let j = i + 1; j < FINGERTIPS.length; j++) {
+        ctx.moveTo(pts[FINGERTIPS[i]].x, pts[FINGERTIPS[i]].y);
+        ctx.lineTo(pts[FINGERTIPS[j]].x, pts[FINGERTIPS[j]].y);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawLaserBeams(a, b, t) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    const baseOffsets = [-14, -7, 0, 7, 14];
+
+    for (let i = 0; i < baseOffsets.length; i++) {
+      const wobble = Math.sin(t * 0.004 + i) * 4;
+      const off = baseOffsets[i] + wobble;
+      const ax = a.x + nx * off;
+      const ay = a.y + ny * off;
+      const bx = b.x + nx * off;
+      const by = b.y + ny * off;
+
+      const grad = ctx.createLinearGradient(ax, ay, bx, by);
+      const shift = (t * 0.0004) % 1;
+      for (let k = 0; k < RAINBOW.length; k++) {
+        let stop = (k / (RAINBOW.length - 1) + shift) % 1;
+        grad.addColorStop(stop, RAINBOW[k]);
+      }
+      // Ensure 0 and 1 stops exist.
+      grad.addColorStop(0, RAINBOW[0]);
+      grad.addColorStop(1, RAINBOW[RAINBOW.length - 1]);
+
+      ctx.strokeStyle = grad;
+      ctx.shadowColor = RAINBOW[i % RAINBOW.length];
+      ctx.shadowBlur = 18;
+      ctx.lineWidth = i === 2 ? 3 : 1.5;
+      ctx.globalAlpha = i === 2 ? 1 : 0.7;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function spawnFingertipParticles(pts) {
+    for (const idx of FINGERTIPS) {
+      const p = pts[idx];
+      // Spawn 1-2 particles per fingertip per frame.
+      const n = Math.random() < 0.6 ? 1 : 2;
+      for (let i = 0; i < n; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 0.6 + Math.random() * 1.8;
+        particles.push({
+          x: p.x,
+          y: p.y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.4,
+          life: 1,
+          decay: 0.012 + Math.random() * 0.02,
+          color: RAINBOW[Math.floor(Math.random() * RAINBOW.length)],
+          size: 1.5 + Math.random() * 2
+        });
+      }
+    }
+  }
+
+  function updateParticles() {
+    ctx.save();
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.02;
+      p.vx *= 0.985;
+      p.vy *= 0.985;
+      p.life -= p.decay;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    // Cap particles.
+    if (particles.length > 1200) particles.splice(0, particles.length - 1200);
+  }
+
+  // Fist detection: fingertip-to-MCP distance shorter than middle-finger length.
+  function detectGesture(landmarks) {
+    // Use unmirrored landmarks (normalized) for simplicity.
+    const wrist = landmarks[0];
+    const middleMcp = landmarks[9];
+    const palmSize = Math.hypot(middleMcp.x - wrist.x, middleMcp.y - wrist.y) || 1e-6;
+
+    const fingers = [
+      [8, 5],   // index tip vs mcp
+      [12, 9],  // middle
+      [16, 13], // ring
+      [20, 17]  // pinky
+    ];
+    let extended = 0;
+    for (const [tip, mcp] of fingers) {
+      const d = Math.hypot(landmarks[tip].x - wrist.x, landmarks[tip].y - wrist.y);
+      const dMcp = Math.hypot(landmarks[mcp].x - wrist.x, landmarks[mcp].y - wrist.y);
+      if (d > dMcp * 1.15) extended++;
+    }
+    if (extended <= 1) return 'Fist';
+    if (extended >= 3) return 'Open Hand';
+    return 'Partial';
+  }
+
+  function render() {
+    const now = performance.now();
+    const dt = now - lastFrameTime;
+    lastFrameTime = now;
+    const instFps = 1000 / Math.max(dt, 1);
+    fpsSmoothed = fpsSmoothed === 0 ? instFps : fpsSmoothed * 0.9 + instFps * 0.1;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    let handCount = 0;
+    let gestureLabel = '—';
+    let spreadPct = 0;
+
+    if (latestResults && latestResults.multiHandLandmarks && latestResults.multiHandLandmarks.length > 0) {
+      const hands = latestResults.multiHandLandmarks;
+      handCount = hands.length;
+
+      const handsScreen = hands.map(landmarksToScreen);
+
+      // Laser beams between the first two hands.
+      if (handsScreen.length >= 2) {
+        const cA = centroid(handsScreen[0]);
+        const cB = centroid(handsScreen[1]);
+        drawLaserBeams(cA, cB, now);
+        spreadPct = Math.round((Math.abs(cA.x - cB.x) / canvas.width) * 100);
+      }
+
+      // Per-hand visuals.
+      const gestures = [];
+      for (let i = 0; i < handsScreen.length; i++) {
+        const pts = handsScreen[i];
+        const c = centroid(pts);
+        const r = maxRadius(pts, c);
+        const hue = RAINBOW[i % RAINBOW.length];
+        drawHandThreads(pts);
+        drawDiamond(c, r, hue, now);
+        spawnFingertipParticles(pts);
+        gestures.push(detectGesture(hands[i]));
+      }
+
+      if (gestures.length === 1) {
+        gestureLabel = gestures[0];
+      } else if (gestures.length >= 2) {
+        gestureLabel = gestures[0] === gestures[1] ? gestures[0] : `${gestures[0]} / ${gestures[1]}`;
+      }
+    }
+
+    updateParticles();
+
+    hCount.textContent = handCount;
+    hFps.textContent = Math.round(fpsSmoothed);
+    hGesture.textContent = gestureLabel;
+    hSpread.textContent = `${spreadPct}%`;
+
+    requestAnimationFrame(render);
+  }
+
+  async function startCamera() {
+    if (cameraStarted) return;
+    startBtn.classList.add('hidden');
+    errEl.textContent = '';
+
+    if (typeof Hands === 'undefined') {
+      errEl.textContent = 'Failed to load MediaPipe Hands from CDN.';
+      startBtn.classList.remove('hidden');
+      return;
+    }
+
+    const hands = new Hands({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+    });
+    hands.setOptions({
+      maxNumHands: 2,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.6,
+      minTrackingConfidence: 0.5
+    });
+    hands.onResults((results) => { latestResults = results; });
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+        audio: false
+      });
+      video.srcObject = stream;
+      await new Promise((res) => {
+        if (video.readyState >= 2) return res();
+        video.onloadedmetadata = () => res();
+      });
+      await video.play();
+    } catch (e) {
+      errEl.textContent = `Camera access denied or unavailable: ${e.message}`;
+      startBtn.classList.remove('hidden');
+      return;
+    }
+
+    cameraStarted = true;
+
+    // Use MediaPipe Camera helper if available, otherwise loop manually.
+    if (typeof Camera !== 'undefined') {
+      const camera = new Camera(video, {
+        onFrame: async () => { await hands.send({ image: video }); },
+        width: video.videoWidth || 1280,
+        height: video.videoHeight || 720
+      });
+      camera.start();
+    } else {
+      const tick = async () => {
+        if (video.readyState >= 2) {
+          await hands.send({ image: video });
+        }
+        requestAnimationFrame(tick);
+      };
+      tick();
+    }
+  }
+
+  startBtn.addEventListener('click', startCamera);
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>
