@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title data-i18n="wizardTitle">Pre-arrival declaration</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div class="topbar">
+  <a class="brand" href="index.html">
+    <span class="flag-chip"></span>
+    <span><span data-i18n="appName">Bahrain Customs Traveler Portal</span><small data-i18n="appTag"></small></span>
+  </a>
+  <div class="topbar-actions">
+    <span class="role-pill" id="whoami" style="display:none"></span>
+    <button class="lang-toggle" id="langBtn"></button>
+  </div>
+</div>
+
+<div class="page narrow">
+  <div class="chip-row">
+    <button class="chip active" id="tabWizard" data-i18n="wizardTitle">Pre-arrival declaration</button>
+    <button class="chip" id="tabTrack" data-i18n="myCasesTitle">Track a case</button>
+  </div>
+
+  <!-- ===================== WIZARD ===================== -->
+  <div id="wizardPane">
+    <div class="steps" id="stepDots"></div>
+
+    <!-- Step: login -->
+    <section class="card step-panel" id="step-login">
+      <h2 data-i18n="demoLoginTitle">Demo sign-in</h2>
+      <p class="muted small" data-i18n="demoLoginNote"></p>
+      <label data-i18n="fullName">Full name</label>
+      <input type="text" id="loginName" />
+      <label data-i18n="idNumber">Passport / CPR number</label>
+      <input type="text" id="loginIdNum" />
+      <div class="field-row">
+        <div>
+          <label data-i18n="phone">Phone</label>
+          <input type="tel" id="loginPhone" />
+        </div>
+        <div>
+          <label data-i18n="email">Email</label>
+          <input type="email" id="loginEmail" />
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-block" id="btnLogin" data-i18n="signIn">Sign in</button>
+      </div>
+    </section>
+
+    <!-- Step: trip -->
+    <section class="card step-panel" id="step-trip" style="display:none">
+      <h2 data-i18n="tripDetails">Trip details</h2>
+      <label data-i18n="travelDate">Travel date</label>
+      <input type="date" id="tripDate" />
+      <label data-i18n="portOfEntry">Port of entry</label>
+      <select id="tripPort">
+        <option value="" data-i18n="selectPort">Select a port…</option>
+        <option value="airport" data-i18n="portAirport">Bahrain International Airport</option>
+        <option value="causeway" data-i18n="portCauseway">King Fahd Causeway</option>
+        <option value="seaport" data-i18n="portSeaport">Khalifa Bin Salman Port</option>
+      </select>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-block" id="btnTripNext" data-i18n="continueBtn">Continue</button>
+      </div>
+    </section>
+
+    <!-- Step: item -->
+    <section class="card step-panel" id="step-item" style="display:none">
+      <h2 data-i18n="describeItem">Describe or search for your item</h2>
+      <input type="search" id="itemSearch" data-i18n-placeholder="itemSearchPlaceholder" />
+      <p class="small muted" data-i18n="itemSearchHint"></p>
+      <div class="search-results" id="itemResults"></div>
+      <p class="small muted" id="itemNoMatch" style="display:none" data-i18n="noMatches"></p>
+
+      <div id="classificationBox"></div>
+
+      <div id="restrictedDetails" style="display:none">
+        <div class="field-row">
+          <div>
+            <label data-i18n="quantity">Quantity</label>
+            <input type="number" id="itemQty" min="1" value="1" />
+          </div>
+          <div>
+            <label data-i18n="estimatedValue">Estimated value (BHD)</label>
+            <input type="number" id="itemValue" min="0" value="0" />
+          </div>
+        </div>
+        <label data-i18n="itemDescription">Additional description</label>
+        <textarea id="itemDesc"></textarea>
+        <label data-i18n="itemPhoto">Item photo</label>
+        <label class="file-drop" id="photoDrop" data-i18n="uploadPhoto">Tap to upload a photo</label>
+        <input type="file" id="itemPhotoInput" accept="image/*" style="display:none" />
+        <div class="btn-row">
+          <button class="btn btn-primary btn-block" id="btnItemNext" data-i18n="continueBtn">Continue</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step: docs -->
+    <section class="card step-panel" id="step-docs" style="display:none">
+      <h2 data-i18n="requiredDocuments">Required documents</h2>
+      <div id="docsList"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-block" id="btnDocsNext" data-i18n="continueBtn">Continue</button>
+      </div>
+    </section>
+
+    <!-- Step: review -->
+    <section class="card step-panel" id="step-review" style="display:none">
+      <h2 data-i18n="reviewTitle">Review your application</h2>
+      <div id="reviewSummary"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-block" id="btnSubmit" data-i18n="submitApplication">Submit application</button>
+      </div>
+    </section>
+
+    <!-- Step: done -->
+    <section class="card step-panel" id="step-done" style="display:none">
+      <div class="notice notice-ok">
+        <h3 data-i18n="applicationSubmitted">Application submitted</h3>
+        <p data-i18n="yourReference">Your case reference</p>
+        <p class="ref-code" id="doneRef" style="font-size:20px"></p>
+        <p class="small" data-i18n="trackNote"></p>
+      </div>
+      <div class="btn-row">
+        <a class="btn btn-primary" id="doneTrackLink" href="#" data-i18n="trackCase">Track this case</a>
+        <a class="btn btn-secondary" href="index.html" data-i18n="goHome">Return home</a>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================== TRACK ===================== -->
+  <div id="trackPane" style="display:none">
+    <section class="card">
+      <h2 data-i18n="myCasesTitle">Track a case</h2>
+      <label data-i18n="enterRef">Enter case reference</label>
+      <input type="text" id="trackRefInput" placeholder="BHC-2026-000001" />
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btnTrackLookup" data-i18n="lookupBtn">Look up</button>
+      </div>
+      <p class="notice notice-block" id="trackNotFound" style="display:none" data-i18n="caseNotFound"></p>
+    </section>
+    <section class="card" id="myCasesCard" style="display:none">
+      <h3 data-i18n="myCasesTitle">Track a case</h3>
+      <div id="myCasesList"></div>
+    </section>
+  </div>
+</div>
+
+<script src="js/i18n.js"></script>
+<script src="js/data-agencies.js"></script>
+<script src="js/data-catalogue.js"></script>
+<script src="js/store.js"></script>
+<script src="js/notify.js"></script>
+<script src="js/traveler.js"></script>
+</body>
+</html>

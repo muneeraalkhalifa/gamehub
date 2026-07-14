@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title data-i18n="auditLog">System Audit Log</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div class="topbar">
+  <a class="brand" href="index.html">
+    <span class="flag-chip"></span>
+    <span><span data-i18n="appName">Bahrain Customs Traveler Portal</span><small data-i18n="appTag"></small></span>
+  </a>
+  <div class="topbar-actions">
+    <button class="lang-toggle" id="langBtn"></button>
+  </div>
+</div>
+
+<div class="page wide">
+  <h1 data-i18n="auditLog">System Audit Log</h1>
+  <p class="muted small">Every status change across every case, timestamped and attributed to the actor who made it — traveler, officer, agency, or system.</p>
+
+  <section class="card">
+    <div class="table-wrap">
+      <table class="data-table" id="auditTable">
+        <thead>
+          <tr>
+            <th data-i18n="caseRef">Ref</th>
+            <th>Actor</th>
+            <th data-i18n="status">Status</th>
+            <th>Note</th>
+            <th>Timestamp</th>
+          </tr>
+        </thead>
+        <tbody id="auditBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="btn-row">
+    <button class="btn btn-ghost btn-sm" id="btnReset">Reset demo data</button>
+  </div>
+</div>
+
+<script src="js/i18n.js"></script>
+<script src="js/data-agencies.js"></script>
+<script src="js/data-catalogue.js"></script>
+<script src="js/store.js"></script>
+<script>
+(function () {
+  I18N.initLangToggle(document.getElementById("langBtn"));
+  I18N.applyI18n();
+
+  const body = document.getElementById("auditBody");
+  const events = Store.listAllStatusEvents().reverse();
+  events.forEach((e) => {
+    const c = Store.getCase(e.case_id);
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td class="ref-code">${c ? c.ref : "—"}</td>
+      <td>${e.actor}</td>
+      <td><span class="badge badge-${e.status}">${I18N.t("status_" + e.status)}</span></td>
+      <td style="white-space:normal;max-width:320px">${e.note || "—"}</td>
+      <td>${new Date(e.timestamp).toLocaleString(I18N.getLang() === "ar" ? "ar-BH" : "en-GB")}</td>`;
+    if (c) tr.addEventListener("click", () => (location.href = "case.html?ref=" + encodeURIComponent(c.ref)));
+    body.appendChild(tr);
+  });
+
+  document.getElementById("btnReset").addEventListener("click", () => {
+    if (confirm("Reset all demo data? This clears localStorage for this app.")) Store.resetDemoData();
+  });
+})();
+</script>
+</body>
+</html>

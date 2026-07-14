@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title data-i18n="catalogueTitle">Restricted &amp; prohibited item catalogue</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div class="topbar">
+  <a class="brand" href="index.html">
+    <span class="flag-chip"></span>
+    <span><span data-i18n="appName">Bahrain Customs Traveler Portal</span><small data-i18n="appTag"></small></span>
+  </a>
+  <div class="topbar-actions">
+    <button class="lang-toggle" id="langBtn"></button>
+  </div>
+</div>
+
+<div class="page wide">
+  <h1 data-i18n="catalogueTitle">Restricted &amp; prohibited item catalogue</h1>
+  <p class="muted" data-i18n="catalogueSub"></p>
+
+  <div class="catalogue-toolbar">
+    <input type="search" id="q" data-i18n-placeholder="searchPlaceholder" style="max-width:320px" />
+    <select id="categoryFilter"></select>
+    <select id="classFilter">
+      <option value="" data-i18n="allClassifications">All classifications</option>
+      <option value="allowed" data-i18n="classAllowed">Allowed</option>
+      <option value="restricted" data-i18n="classRestricted">Restricted</option>
+      <option value="prohibited" data-i18n="classProhibited">Prohibited</option>
+    </select>
+  </div>
+
+  <div class="cat-grid" id="grid"></div>
+</div>
+
+<script src="js/i18n.js"></script>
+<script src="js/data-agencies.js"></script>
+<script src="js/data-catalogue.js"></script>
+<script>
+(function () {
+  I18N.initLangToggle(document.getElementById("langBtn"));
+  I18N.applyI18n();
+
+  const categoryFilter = document.getElementById("categoryFilter");
+  const allOpt = document.createElement("option");
+  allOpt.value = "";
+  allOpt.textContent = I18N.t("allCategories");
+  categoryFilter.appendChild(allOpt);
+  Object.entries(Catalogue.CATEGORIES).forEach(([id, cat]) => {
+    const opt = document.createElement("option");
+    opt.value = id;
+    opt.textContent = `${cat.emoji} ${I18N.tr(cat)}`;
+    categoryFilter.appendChild(opt);
+  });
+
+  const q = document.getElementById("q");
+  const classFilter = document.getElementById("classFilter");
+  const grid = document.getElementById("grid");
+
+  function classBadge(classification) {
+    const key = classification === "allowed" ? "classAllowed" : classification === "prohibited" ? "classProhibited" : "classRestricted";
+    return `<span class="badge badge-${classification}">${I18N.t(key)}</span>`;
+  }
+
+  function render() {
+    const query = q.value.trim().toLowerCase();
+    const catFilter = categoryFilter.value;
+    const cls = classFilter.value;
+
+    const items = Catalogue.ITEMS.filter((item) => {
+      if (cls && item.classification !== cls) return false;
+      if (catFilter && item.category !== catFilter) return false;
+      if (query) {
+        const hay = [item.nameEn, item.nameAr, ...(item.keywords || [])].join(" ").toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    });
+
+    grid.innerHTML = "";
+    items.forEach((item) => {
+      const cat = item.category ? Catalogue.CATEGORIES[item.category] : Catalogue.CATEGORIES.general;
+      const agency = Catalogue.agencyFor(item);
+      const docs = Catalogue.requiredDocsFor(item);
+      const card = document.createElement("div");
+      card.className = "cat-card";
+      card.innerHTML = `
+        <div class="emoji">${cat.emoji}</div>
+        <h4>${I18N.getLang() === "ar" ? item.nameAr : item.nameEn}</h4>
+        <div class="cat-meta">${I18N.tr(cat)}</div>
+        ${classBadge(item.classification)}
+        ${agency ? `<p class="small" style="margin-top:8px"><strong>${I18N.t("routedAgency")}:</strong> ${I18N.tr(agency.name)}<br><span class="muted">${I18N.t("agencyContact")}: ${agency.phone} · ${agency.email}</span></p>` : ""}
+        ${docs.length ? `<p class="small"><strong>${I18N.t("requiredDocuments")}:</strong> ${docs.map((d) => I18N.tr(d)).join(", ")}</p>` : ""}
+        ${item.penalty ? `<p class="small" style="color:var(--red-status)"><strong>${I18N.t("classifyProhibitedPenalty")}:</strong> ${I18N.tr(item.penalty)}</p>` : ""}
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  q.addEventListener("input", render);
+  categoryFilter.addEventListener("change", render);
+  classFilter.addEventListener("change", render);
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title data-i18n="agencyTitle">Agency review workspace</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div class="topbar">
+  <a class="brand" href="index.html">
+    <span class="flag-chip"></span>
+    <span><span data-i18n="appName">Bahrain Customs Traveler Portal</span><small data-i18n="appTag"></small></span>
+  </a>
+  <div class="topbar-actions">
+    <button class="lang-toggle" id="langBtn"></button>
+  </div>
+</div>
+
+<div class="page wide">
+  <h1 data-i18n="agencyTitle">Agency review workspace</h1>
+
+  <section class="card">
+    <label data-i18n="selectAgency">Reviewing as agency</label>
+    <select id="agencySelect"></select>
+  </section>
+
+  <div class="grid-2" style="margin-top:16px">
+    <section class="card">
+      <h2 data-i18n="queueTitle">Case queue</h2>
+      <div class="table-wrap">
+        <table class="data-table" id="queueTable">
+          <thead>
+            <tr>
+              <th data-i18n="caseRef">Ref</th>
+              <th data-i18n="describeItem">Item</th>
+              <th data-i18n="status">Status</th>
+            </tr>
+          </thead>
+          <tbody id="queueBody"></tbody>
+        </table>
+      </div>
+      <p class="empty-state" id="queueEmpty" style="display:none" data-i18n="noCases"></p>
+    </section>
+
+    <section class="card" id="detailCard" style="display:none">
+      <h2 data-i18n="caseDetail">Case detail</h2>
+      <div id="detailBox"></div>
+    </section>
+  </div>
+</div>
+
+<script src="js/i18n.js"></script>
+<script src="js/data-agencies.js"></script>
+<script src="js/data-catalogue.js"></script>
+<script src="js/store.js"></script>
+<script src="js/notify.js"></script>
+<script src="js/agency.js"></script>
+</body>
+</html>

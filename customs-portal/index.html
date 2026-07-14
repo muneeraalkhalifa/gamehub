@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title data-i18n="appName">Bahrain Customs Traveler Portal</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div class="topbar">
+  <a class="brand" href="index.html">
+    <span class="flag-chip"></span>
+    <span>
+      <span data-i18n="appName">Bahrain Customs Traveler Portal</span>
+      <small data-i18n="appTag">Restricted item declarations &amp; permits</small>
+    </span>
+  </a>
+  <div class="topbar-actions">
+    <button class="lang-toggle" id="langBtn"></button>
+  </div>
+</div>
+
+<div class="page">
+  <div class="hero">
+    <h1 data-i18n="heroTitle">Declare it before you fly. Or we'll find it when you land.</h1>
+    <p data-i18n="heroSub">Pre-declare a restricted item and get a permit before travel, or track an item held by customs at arrival.</p>
+  </div>
+
+  <div class="role-grid">
+    <a class="role-card" href="traveler.html">
+      <div class="icon">🧳</div>
+      <h2 data-i18n="roleTravelerTitle">I'm a traveler</h2>
+      <p data-i18n="roleTravelerDesc">Declare an item, apply for a permit, or track an existing case.</p>
+    </a>
+    <a class="role-card" href="officer.html">
+      <div class="icon">🛃</div>
+      <h2 data-i18n="roleOfficerTitle">I'm a customs officer</h2>
+      <p data-i18n="roleOfficerDesc">Log an undeclared item found at arrival and place it on hold.</p>
+    </a>
+    <a class="role-card" href="agency.html">
+      <div class="icon">🏛️</div>
+      <h2 data-i18n="roleAgencyTitle">I'm an agency reviewer</h2>
+      <p data-i18n="roleAgencyDesc">Review and decide on cases routed to your agency.</p>
+    </a>
+    <a class="role-card" href="catalogue.html">
+      <div class="icon">📖</div>
+      <h2 data-i18n="roleCatalogueTitle">Browse the catalogue</h2>
+      <p data-i18n="roleCatalogueDesc">Search restricted &amp; prohibited items and required documents.</p>
+    </a>
+  </div>
+
+  <footer class="site-footer">
+    <p data-i18n="footerNote">Prototype build — agency directory is seed data and must be verified before production use.</p>
+    <p><a href="audit.html" data-i18n="auditLog">System Audit Log</a></p>
+  </footer>
+</div>
+
+<script src="js/i18n.js"></script>
+<script>
+  I18N.initLangToggle(document.getElementById("langBtn"));
+  I18N.applyI18n();
+</script>
+</body>
+</html>

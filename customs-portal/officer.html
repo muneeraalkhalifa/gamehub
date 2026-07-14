@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title data-i18n="officerTitle">Officer intake console</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div class="topbar">
+  <a class="brand" href="index.html">
+    <span class="flag-chip"></span>
+    <span><span data-i18n="appName">Bahrain Customs Traveler Portal</span><small data-i18n="appTag"></small></span>
+  </a>
+  <div class="topbar-actions">
+    <button class="lang-toggle" id="langBtn"></button>
+  </div>
+</div>
+
+<div class="page wide">
+  <h1 data-i18n="officerTitle">Officer intake console</h1>
+
+  <div class="grid-2">
+    <div>
+      <!-- Traveler lookup -->
+      <section class="card">
+        <h2 data-i18n="lookupTraveler">Look up traveler</h2>
+        <label data-i18n="idOrPassport">Passport / CPR number</label>
+        <input type="text" id="lookupInput" placeholder="850145678" />
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btnLookup" data-i18n="searchBtn">Search</button>
+        </div>
+        <div id="travelerResult"></div>
+
+        <div id="registerBox" style="display:none; margin-top:16px; border-top:1px solid var(--line-soft); padding-top:14px;">
+          <h3 data-i18n="registerNew">Register new traveler</h3>
+          <label data-i18n="fullName">Full name</label>
+          <input type="text" id="regName" />
+          <label data-i18n="phone">Phone</label>
+          <input type="tel" id="regPhone" />
+          <label data-i18n="email">Email</label>
+          <input type="email" id="regEmail" />
+          <div class="btn-row">
+            <button class="btn btn-primary btn-block" id="btnRegister" data-i18n="registerNew">Register new traveler</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Item logging -->
+      <section class="card" id="itemCard" style="display:none">
+        <h2 data-i18n="logItem">Log undeclared item</h2>
+        <input type="search" id="itemSearch" data-i18n-placeholder="itemSearchPlaceholder" />
+        <div class="search-results" id="itemResults"></div>
+        <div id="classificationBox"></div>
+
+        <div id="restrictedDetails" style="display:none">
+          <div class="field-row">
+            <div>
+              <label data-i18n="quantity">Quantity</label>
+              <input type="number" id="itemQty" min="1" value="1" />
+            </div>
+            <div>
+              <label data-i18n="estimatedValue">Estimated value (BHD)</label>
+              <input type="number" id="itemValue" min="0" value="0" />
+            </div>
+          </div>
+          <label data-i18n="itemDescription">Additional description</label>
+          <textarea id="itemDesc"></textarea>
+          <label data-i18n="itemPhoto">Item photo</label>
+          <label class="file-drop" id="photoDrop" data-i18n="uploadPhoto">Tap to upload a photo</label>
+          <input type="file" id="itemPhotoInput" accept="image/*" style="display:none" />
+
+          <label data-i18n="holdLocation">Hold locker</label>
+          <div class="btn-row" style="margin-top:0">
+            <input type="text" id="lockerCode" readonly placeholder="—" style="flex:1" />
+            <button class="btn btn-secondary" id="btnAssignLocker" data-i18n="assignLocker">Assign locker</button>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary btn-block" id="btnHoldCase" data-i18n="createHoldCase" disabled>Place on hold &amp; open case</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div>
+      <!-- Release / close -->
+      <section class="card">
+        <h2 data-i18n="releaseItem">Release item to traveler</h2>
+        <label data-i18n="enterRef">Enter case reference</label>
+        <input type="text" id="releaseRefInput" placeholder="BHC-2026-000002" />
+        <div class="btn-row">
+          <button class="btn btn-secondary" id="btnReleaseLookup" data-i18n="lookupBtn">Look up</button>
+        </div>
+        <div id="releaseResult"></div>
+      </section>
+
+      <!-- Recent at-arrival cases -->
+      <section class="card">
+        <h2 data-i18n="recentCases">Recent at-arrival cases</h2>
+        <div class="table-wrap">
+          <table class="data-table" id="recentTable">
+            <thead>
+              <tr>
+                <th data-i18n="caseRef">Ref</th>
+                <th data-i18n="describeItem">Item</th>
+                <th data-i18n="status">Status</th>
+              </tr>
+            </thead>
+            <tbody id="recentBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- printable receipt (hidden until printed) -->
+<div id="receiptPrint" style="display:none"></div>
+
+<script src="js/i18n.js"></script>
+<script src="js/data-agencies.js"></script>
+<script src="js/data-catalogue.js"></script>
+<script src="js/store.js"></script>
+<script src="js/notify.js"></script>
+<script src="js/officer.js"></script>
+</body>
+</html>
